@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Presentation Phrases Word Order Challenge</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Updated font stack to prioritize Calibri and use similar clean sans-serif fallbacks */
+        :root {
+            font-family: Calibri, Candara, Segoe, "Segoe UI", Optima, Arial, sans-serif;
+        }
+
+        .word-token {
+            cursor: pointer;
+            transition: all 0.15s ease-in-out;
+            user-select: none;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+
+        .word-token:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .word-token.selected {
+            opacity: 0.5;
+            cursor: default;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+
+    <div id="app" class="w-full max-w-2xl bg-white shadow-2xl rounded-xl p-6 md:p-10 border-t-8 border-indigo-600">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-indigo-800 tracking-tight">Presentation Starting Phrases</h1>
+            <p class="text-gray-500 mt-2 text-lg">Order the words to form the correct phrase.</p>
+        </header>
+
+        <!-- Scrambled Words Area -->
+        <div id="scrambled-words" class="p-4 bg-indigo-50 border border-indigo-200 rounded-lg min-h-[100px] flex flex-wrap gap-2 mb-6 shadow-inner">
+            <!-- Scrambled words will be injected here -->
+            <p id="loading-message" class="text-gray-600">Loading phrase...</p>
+        </div>
+
+        <!-- Ordered Words Drop Zone -->
+        <div class="mb-6">
+            <label class="block text-sm font-medium text-gray-700 mb-2">Your Phrase Order:</label>
+            <div id="ordered-words" class="p-4 bg-white border-2 border-dashed border-gray-300 rounded-lg min-h-[56px] flex flex-wrap gap-2">
+                <!-- Ordered words will appear here -->
+                <p class="text-gray-400 italic">Click words above to place them here...</p>
+            </div>
+        </div>
+
+        <!-- Controls and Feedback -->
+        <div class="flex flex-col sm:flex-row justify-between items-center space-y-4 sm:space-y-0">
+            <button id="check-button" class="w-full sm:w-auto px-6 py-2 bg-blue-800 text-white font-semibold rounded-lg shadow-md hover:bg-blue-900 focus:outline-none focus:ring-2 focus:ring-blue-700 focus:ring-offset-2 transition duration-150 ease-in-out disabled:bg-blue-400">
+                Check Order
+            </button>
+
+            <button id="next-button" class="w-full sm:w-auto px-6 py-2 bg-green-500 text-white font-semibold rounded-lg shadow-md hover:bg-green-600 focus:outline-none focus:ring-2 focus:ring-green-400 focus:ring-offset-2 transition duration-150 ease-in-out hidden">
+                Next Phrase &rarr;
+            </button>
+
+            <!-- Feedback Message -->
+            <div id="feedback" role="alert" class="w-full sm:w-1/2 text-center text-sm font-medium">
+                <!-- Feedback will be displayed here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Game Data ---
+        const phrases = [
+            "I’d like to start by...",
+            "Today, I’m here to discuss...",
+            "Let’s begin with a look at...",
+            "It’s a pleasure to be here today to talk about...",
+            "Let’s dive straight into...",
+            "I would like to kick off with...",
+            "Firstly, let’s consider...",
+            "Have you ever wondered about...",
+            "Thank you for joining me as we explore...",
+            "Today’s focus will be on...",
+            "Let’s set the stage by discussing...",
+            "The topic at hand today is...",
+            "To start, let’s examine...",
+            "I want to begin by highlighting..."
+        ];
+
+        // --- DOM Elements ---
+        const scrambledWordsContainer = document.getElementById('scrambled-words');
+        const orderedWordsContainer = document.getElementById('ordered-words');
+        const checkButton = document.getElementById('check-button');
+        const nextButton = document.getElementById('next-button');
+        const feedbackElement = document.getElementById('feedback');
+        const loadingMessage = document.getElementById('loading-message');
+
+        // --- Game State ---
+        let currentPhrase = '';
+        let correctWords = []; // Array of words in correct order
+        let shuffledWords = []; // Array of words currently available in the scrambled container
+        let userWords = []; // Array of words selected by the user
+
+        // Utility to shuffle an array (Fisher-Yates algorithm)
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // --- Game Initialization & Setup ---
+
+        function getNextPhrase() {
+            // Select a random phrase that is not the current one (if possible)
+            let newPhrase;
+            do {
+                newPhrase = phrases[Math.floor(Math.random() * phrases.length)];
+            } while (newPhrase === currentPhrase && phrases.length > 1);
+
+            currentPhrase = newPhrase;
+
+            // Normalize the phrase: split by space, handling common punctuation like '...'
+            // We use a regular expression to split by spaces but keep punctuation attached to the word
+            correctWords = currentPhrase.match(/\S+/g);
+
+            // Create a copy of the words for shuffling
+            shuffledWords = [...correctWords];
+            shuffleArray(shuffledWords);
+            userWords = [];
+        }
+
+        function renderWords() {
+            // Clear containers
+            scrambledWordsContainer.innerHTML = '';
+            orderedWordsContainer.innerHTML = '';
+            loadingMessage.classList.add('hidden');
+
+            // Render Scrambled Words
+            if (shuffledWords.length === 0 && userWords.length === 0) {
+                scrambledWordsContainer.innerHTML = '<p class="text-gray-400 italic">Click words above to place them here...</p>';
+            } else {
+                shuffledWords.forEach((word, index) => {
+                    const token = createWordToken(word, 'scrambled', index);
+                    scrambledWordsContainer.appendChild(token);
+                });
+            }
+
+            // Render Ordered Words
+            if (userWords.length === 0) {
+                orderedWordsContainer.innerHTML = '<p class="text-gray-400 italic">Click words above to place them here...</p>';
+            } else {
+                userWords.forEach((word, index) => {
+                    const token = createWordToken(word, 'ordered', index);
+                    orderedWordsContainer.appendChild(token);
+                });
+            }
+        }
+
+        function createWordToken(word, source, originalIndex) {
+            const token = document.createElement('span');
+            token.textContent = word;
+            token.classList.add(
+                'word-token',
+                'px-3',
+                'py-1.5',
+                'rounded-full',
+                'font-medium',
+                'bg-white',
+                'text-indigo-700',
+                'border',
+                'border-indigo-300'
+            );
+            token.dataset.word = word;
+            token.dataset.source = source;
+            token.dataset.index = originalIndex; // Keep track of its original position in its current list
+
+            token.addEventListener('click', () => handleWordClick(token));
+            return token;
+        }
+
+        // --- Interaction Logic ---
+
+        function handleWordClick(token) {
+            // Prevent interaction after checking the answer
+            if (checkButton.classList.contains('hidden')) {
+                return;
+            }
+
+            const word = token.dataset.word;
+            const source = token.dataset.source;
+
+            if (source === 'scrambled') {
+                // Move word from shuffledWords to userWords
+                const index = shuffledWords.findIndex(w => w === word);
+                if (index !== -1) {
+                    shuffledWords.splice(index, 1);
+                    userWords.push(word);
+                }
+            } else if (source === 'ordered') {
+                // Move word from userWords back to shuffledWords
+                const index = userWords.findIndex(w => w === word);
+                if (index !== -1) {
+                    userWords.splice(index, 1);
+                    shuffledWords.push(word);
+                }
+            }
+
+            // Re-render the UI and reset feedback
+            feedbackElement.innerHTML = '';
+            renderWords();
+
+            // Enable check button if all words are placed
+            if (userWords.length === correctWords.length) {
+                checkButton.disabled = false;
+            } else {
+                checkButton.disabled = true;
+            }
+        }
+
+        function checkOrder() {
+            // Construct the user's phrase string
+            const userPhrase = userWords.join(' ');
+            // Construct the correct phrase string
+            const correctPhrase = correctWords.join(' ');
+
+            checkButton.classList.add('hidden');
+
+            if (userPhrase === correctPhrase) {
+                feedbackElement.innerHTML = `
+                    <span class="text-lg text-green-600 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+                        </svg>
+                        Correct! Great job.
+                    </span>
+                `;
+                // Make the final order look 'correct'
+                orderedWordsContainer.classList.remove('border-gray-300');
+                orderedWordsContainer.classList.add('border-green-400', 'bg-green-50');
+
+            } else {
+                feedbackElement.innerHTML = `
+                    <span class="text-lg text-red-600 flex items-center justify-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-1" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clip-rule="evenodd" />
+                        </svg>
+                        Incorrect. Try arranging the words again.
+                    </span>
+                `;
+                orderedWordsContainer.classList.remove('border-gray-300');
+                orderedWordsContainer.classList.add('border-red-400', 'bg-red-50');
+
+                // Re-enable the check button after a brief delay so the user can try again
+                setTimeout(() => {
+                    checkButton.classList.remove('hidden');
+                    checkButton.disabled = false;
+                    feedbackElement.innerHTML = '';
+                    orderedWordsContainer.classList.remove('border-red-400', 'bg-red-50');
+                    orderedWordsContainer.classList.add('border-gray-300');
+                }, 2500);
+            }
+
+            // Show Next button on successful completion
+            if (userPhrase === correctPhrase) {
+                 nextButton.classList.remove('hidden');
+            }
+        }
+
+        function resetGame() {
+            // Reset feedback and button visibility
+            feedbackElement.innerHTML = '';
+            checkButton.classList.remove('hidden');
+            nextButton.classList.add('hidden');
+            checkButton.disabled = true;
+
+            // Reset styling
+            orderedWordsContainer.classList.remove('border-green-400', 'bg-green-50');
+            orderedWordsContainer.classList.add('border-gray-300');
+
+            // Initialize new phrase and render
+            getNextPhrase();
+            renderWords();
+        }
+
+        // --- Event Listeners ---
+        checkButton.addEventListener('click', checkOrder);
+        nextButton.addEventListener('click', resetGame);
+
+        // Initial setup on window load
+        window.onload = resetGame;
+
+    </script>
+</body>
+</html>
